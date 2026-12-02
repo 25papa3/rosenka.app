@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>令和9年以降 路線価⇔仲値 変換計算機</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Noto+Serif+JP:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-paper: #F6F4EF;
+      --bg-card: #FFFFFF;
+      --ink-primary: #182338;
+      --ink-secondary: #4B5565;
+      --ink-muted: #788292;
+      --accent-navy: #1E3254;
+      --accent-navy-hover: #14223B;
+      --accent-gold: #8C6229;
+      --accent-gold-soft: #FBF7F0;
+      --border-hairline: #DCD8CE;
+      --danger: #9B2C2C;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+
+    .font-academic {
+      font-family: 'Noto Serif JP', "Yu Mincho", "Hiragino Mincho ProN", Georgia, serif;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', 'Inter', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* High-sensitivity tactile button feedback */
+    .tactile-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 60ms cubic-bezier(0.2, 0, 0, 1), background-color 100ms ease, box-shadow 100ms ease, border-color 100ms ease;
+      cursor: pointer;
+    }
+
+    .tactile-btn:active,
+    .tactile-btn.is-pressed {
+      transform: scale(0.965);
+    }
+
+    .mode-pill-active {
+      background-color: var(--accent-navy) !important;
+      color: #FFFFFF !important;
+      border-color: var(--accent-navy) !important;
+      box-shadow: 0 2px 8px rgba(30, 50, 84, 0.22);
+    }
+
+    .target-ready-btn {
+      background-color: var(--accent-gold) !important;
+      color: #FFFFFF !important;
+      border-color: var(--accent-gold) !important;
+      box-shadow: 0 2px 10px rgba(140, 98, 41, 0.28);
+    }
+
+    /* Smooth history item transitions */
+    .history-item {
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .history-item.removing {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+
+    /* Hide native number spinners */
+    input[type="text"]::-webkit-inner-spin-button,
+    input[type="text"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .input-box-active {
+      border-color: var(--accent-navy) !important;
+      background-color: #FFFFFF !important;
+      box-shadow: 0 0 0 2px rgba(30, 50, 84, 0.12);
+    }
+
+    @keyframes blinkCaret {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .caret-bar {
+      display: inline-block;
+      width: 2px;
+      height: 1.1em;
+      background-color: var(--accent-navy);
+      vertical-align: -0.15em;
+      margin-left: 2px;
+      animation: blinkCaret 1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+  <div class="w-full max-w-md min-h-screen flex flex-col px-3.5 pt-3 pb-8">
+
+    <!-- Academic Header -->
+    <header class="flex items-start justify-between border-b border-[#DCD8CE] pb-2.5 mb-3">
+      <div>
+        <div class="flex items-center gap-1.5 text-[11px] tracking-wider uppercase text-[#8C6229] font-semibold">
+          <span>令和9年以降基準</span>
+          <span aria-hidden="true">·</span>
+          <span>評価換算ツール</span>
+        </div>
+        <h1 class="font-academic text-[19px] font-bold tracking-tight text-[#182338] mt-0.5 leading-snug">
+          路線価 ⇔ 仲値 変換表
+        </h1>
+      </div>
+      <button
+        id="btnRuleToggle"
+        type="button"
+        class="tactile-btn mt-0.5 px-2.5 py-1.5 text-[11px] font-medium text-[#4B5565] bg-white border border-[#DCD8CE] rounded-md shadow-sm hover:bg-[#FAF9F6]"
+        aria-expanded="false"
+        aria-controls="rulePanel"
+      >
+        計算規程
+      </button>
+    </header>
+
+    <!-- Collapsible Academic Methodology Card -->
+    <section
+      id="rulePanel"
+      class="hidden mb-3 bg-[#FBF7F0] border border-[#E2D6C1] rounded-lg p-3 text-[12px] leading-relaxed text-[#3B3328]"
+    >
+      <div class="font-academic font-bold text-[#182338] mb-1.5 flex items-center justify-between">
+        <span>計算式および端数処理規程（R9年以降）</span>
+        <button id="btnRuleClose" type="button" class="tactile-btn text-[#788292] px-1.5 py-0.5 text-xs">閉じる</button>
+      </div>
+      <ul class="space-y-1 list-disc pl-4">
+        <li>基本式：<strong>路線価 ＝ 仲値 × 80％</strong></li>
+        <li>路線価が<strong>100万円以上</strong>の場合：一万円未満を四捨五入（万円単位）</li>
+        <li>路線価が<strong>100万円未満</strong>の場合：千円未満を四捨五入（千円単位）</li>
+        <li>仲値は常に<strong>千円単位</strong>（1,000円の倍数）として扱う</li>
+        <li>仲値 → 路線価は一意に定まり、路線価 → 仲値は該当する千円単位の最小値～最大値の幅で算出</li>
+      </ul>
+    </section>
+
+    <!-- Main Display & Result Card -->
+    <main class="bg-white border border-[#DCD8CE] rounded-xl shadow-sm p-3.5 mb-3">
+      <!-- Step Indicator / Status Banner -->
+      <div class="flex items-center justify-between mb-2">
+        <span id="statusBadge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded bg-[#F0EDE6] text-[#4B5565]">
+          <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-[#788292]"></span>
+          <span id="statusText">待機中</span>
+        </span>
+        <span id="flowHint" class="text-[11px] text-[#788292]">「路線価」または「仲値」を選択</span>
+      </div>
+
+      <!-- Input Display -->
+      <div id="inputBox" class="bg-[#FAF9F6] border border-[#E5E1D8] rounded-lg px-3 py-2.5 mb-2.5 transition-all">
+        <div class="flex items-center justify-between text-[11px] text-[#788292] mb-0.5">
+          <span id="inputLabel">入力金額</span>
+          <span id="unitNote" class="font-mono-num"></span>
+        </div>
+        <div class="flex items-baseline justify-end gap-1.5">
+          <input
+            id="amountInput"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="0"
+            aria-label="金額（円）"
+            class="w-full bg-transparent text-right font-mono-num text-[28px] font-bold text-[#182338] focus:outline-none placeholder:text-[#C5C0B5]"
+          />
+          <span class="text-[15px] font-semibold text-[#4B5565] shrink-0">円</span>
+        </div>
+      </div>
+
+      <!-- Validation / Error Message -->
+      <div id="errorBox" class="hidden mb-2.5 px-3 py-2 rounded-lg bg-[#FDF2F2] border border-[#F5C2C2] text-[#9B2C2C] text-[12px] font-medium"></div>
+
+      <!-- Result Display Area -->
+      <div id="resultBox" class="rounded-lg border border-[#DCD8CE] bg-[#FBF7F0] px-3.5 py-3 min-h-[72px] flex flex-col justify-center">
+        <div id="resultPlaceholder" class="text-center text-[12.5px] text-[#788292] leading-relaxed">
+          ①「スタート」→「路線価」→ 金額 →「仲値」<br />
+          ②「スタート」→「仲値」→ 金額 →「路線価」
+        </div>
+        <div id="resultContent" class="hidden">
+          <div id="resultSub" class="text-[11px] font-medium text-[#8C6229] mb-1"></div>
+          <div id="resultMain" class="font-academic text-[17px] font-bold text-[#182338] leading-snug break-words"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 3 Primary Control Buttons -->
+    <section aria-label="操作ボタン" class="grid grid-cols-3 gap-2 mb-3">
+      <button
+        id="btnRosenka"
+        type="button"
+        class="tactile-btn h-[56px] rounded-xl border border-[#C9C3B6] bg-white text-[#182338] font-bold text-[15px] shadow-sm flex flex-col items-center justify-center leading-tight"
+      >
+        <span>路線価</span>
+        <span id="subRosenka" class="text-[10px] font-normal text-[#788292] mt-0.5">入力 / 算出</span>
+      </button>
+
+      <button
+        id="btnNakane"
+        type="button"
+        class="tactile-btn h-[56px] rounded-xl border border-[#C9C3B6] bg-white text-[#182338] font-bold text-[15px] shadow-sm flex flex-col items-center justify-center leading-tight"
+      >
+        <span>仲値</span>
+        <span id="subNakane" class="text-[10px] font-normal text-[#788292] mt-0.5">入力 / 算出</span>
+      </button>
+
+      <button
+        id="btnStart"
+        type="button"
+        class="tactile-btn h-[56px] rounded-xl border border-[#1E3254] bg-[#1E3254] text-white font-bold text-[14px] shadow-sm flex flex-col items-center justify-center leading-tight hover:bg-[#14223B]"
+      >
+        <span>スタート</span>
+        <span class="text-[10px] font-normal text-[#CBD5E1] mt-0.5">（クリア）</span>
+      </button>
+    </section>
+
+    <!-- High-Sensitivity Touch Numeric Keypad -->
+    <section aria-label="数字キーパッド" class="bg-white border border-[#DCD8CE] rounded-xl p-2.5 shadow-sm mb-4">
+      <div class="grid grid-cols-4 gap-1.5">
+        <button type="button" data-key="7" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">7</button>
+        <button type="button" data-key="8" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">8</button>
+        <button type="button" data-key="9" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">9</button>
+        <button type="button" data-action="backspace" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#F0EDE6] border border-[#DCD8CE] text-[15px] font-semibold text-[#4B5565]" aria-label="1文字削除">⌫</button>
+
+        <button type="button" data-key="4" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">4</button>
+        <button type="button" data-key="5" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">5</button>
+        <button type="button" data-key="6" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">6</button>
+        <button type="button" data-key="000" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#F0EDE6] border border-[#DCD8CE] font-mono-num text-[14px] font-semibold text-[#1E3254]">000</button>
+
+        <button type="button" data-key="1" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">1</button>
+        <button type="button" data-key="2" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">2</button>
+        <button type="button" data-key="3" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">3</button>
+        <button type="button" data-key="0000" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#F0EDE6] border border-[#DCD8CE] font-mono-num text-[13px] font-semibold text-[#1E3254]">0000</button>
+
+        <button type="button" data-key="0" class="kp-btn tactile-btn h-[48px] col-span-2 rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[20px] font-semibold text-[#182338]">0</button>
+        <button type="button" data-key="00" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#FAF9F6] border border-[#E5E1D8] font-mono-num text-[17px] font-semibold text-[#182338]">00</button>
+        <button type="button" data-action="clear-input" class="kp-btn tactile-btn h-[48px] rounded-lg bg-[#F0EDE6] border border-[#DCD8CE] text-[13px] font-semibold text-[#4B5565]">C</button>
+      </div>
+    </section>
+
+    <!-- Calculation History (Auto-saved up to 20, selective delete) -->
+    <section aria-label="計算履歴" class="bg-white border border-[#DCD8CE] rounded-xl shadow-sm p-3.5 flex-1">
+      <div class="flex items-center justify-between border-b border-[#ECE8DF] pb-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <h2 class="font-academic text-[14px] font-bold text-[#182338]">計算履歴</h2>
+          <span id="historyCount" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-[#F0EDE6] text-[#4B5565]">0 / 20</span>
+        </div>
+        <button
+          id="btnClearAllHistory"
+          type="button"
+          class="tactile-btn hidden text-[11px] font-medium text-[#9B2C2C] px-2 py-1 rounded border border-[#F5C2C2] bg-[#FDF2F2]"
+        >
+          全件削除
+        </button>
+      </div>
+
+      <!-- In-page confirmation banner for Clear All (no window.confirm) -->
+      <div id="clearConfirmBar" class="hidden mb-2.5 p-2.5 rounded-lg bg-[#FDF2F2] border border-[#F5C2C2] flex items-center justify-between gap-2 text-[12px]">
+        <span class="text-[#9B2C2C] font-medium">履歴をすべて削除しますか？</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnConfirmClearYes" type="button" class="tactile-btn px-2.5 py-1 rounded bg-[#9B2C2C] text-white text-[11px] font-semibold">削除する</button>
+          <button id="btnConfirmClearNo" type="button" class="tactile-btn px-2.5 py-1 rounded bg-white border border-[#DCD8CE] text-[#4B5565] text-[11px] font-medium">取消</button>
+        </div>
+      </div>
+
+      <div id="historyEmpty" class="py-6 text-center text-[12px] text-[#788292]">
+        計算を実行すると、条件と結果が最大20件まで自動保存されます。
+      </div>
+
+      <ul id="historyList" class="space-y-2"></ul>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'rosenka_nakane_history_r9_v1';
+      const MAX_HISTORY = 20;
+
+      // App state machine:
+      // 'IDLE'           -> Initial / after Start(Clear)
+      // 'INPUT_ROSENKA'  -> Waiting for Rosenka input, press Nakane to compute
+      // 'INPUT_NAKANE'   -> Waiting for Nakane input, press Rosenka to compute
+      // 'RESULT'         -> Calculation finished and shown
+      let state = {
+        mode: 'IDLE',
+        rawDigits: '',
+        history: []
+      };
+
+      // DOM elements
+      const el = {
+        btnRuleToggle: document.getElementById('btnRuleToggle'),
+        btnRuleClose: document.getElementById('btnRuleClose'),
+        rulePanel: document.getElementById('rulePanel'),
+        statusBadge: document.getElementById('statusBadge'),
+        statusDot: document.getElementById('statusDot'),
+        statusText: document.getElementById('statusText'),
+        flowHint: document.getElementById('flowHint'),
+        inputBox: document.getElementById('inputBox'),
+        inputLabel: document.getElementById('inputLabel'),
+        unitNote: document.getElementById('unitNote'),
+        amountInput: document.getElementById('amountInput'),
+        errorBox: document.getElementById('errorBox'),
+        resultPlaceholder: document.getElementById('resultPlaceholder'),
+        resultContent: document.getElementById('resultContent'),
+        resultSub: document.getElementById('resultSub'),
+        resultMain: document.getElementById('resultMain'),
+        btnRosenka: document.getElementById('btnRosenka'),
+        btnNakane: document.getElementById('btnNakane'),
+        btnStart: document.getElementById('btnStart'),
+        subRosenka: document.getElementById('subRosenka'),
+        subNakane: document.getElementById('subNakane'),
+        historyCount: document.getElementById('historyCount'),
+        btnClearAllHistory: document.getElementById('btnClearAllHistory'),
+        clearConfirmBar: document.getElementById('clearConfirmBar'),
+        btnConfirmClearYes: document.getElementById('btnConfirmClearYes'),
+        btnConfirmClearNo: document.getElementById('btnConfirmClearNo'),
+        historyEmpty: document.getElementById('historyEmpty'),
+        historyList: document.getElementById('historyList')
+      };
+
+      // Format yen with commas
+      function fmtYen(num) {
+        return Number(num).toLocaleString('ja-JP');
+      }
+
+      // Format readable Japanese unit helper (e.g., 125万円)
+      function fmtManHint(num) {
+        if (!num || num <= 0) return '';
+        const man = num / 10000;
+        if (Number.isInteger(man)) return fmtYen(man) + '万円';
+        if (num % 1000 === 0) return fmtYen(num / 1000) + '千円';
+        return '';
+      }
+
+      // Exact calculation: Nakane (multiple of 1,000) -> Rosenka
+      // Rosenka = Nakane * 0.8
+      // If >= 1,000,000: round half-up to 10,000 yen
+      // If < 1,000,000: round half-up to 1,000 yen
+      function calcNakaneToRosenka(nakane) {
+        const k = nakane / 1000;
+        const raw80 = 800 * k; // exact integer
+        if (raw80 >= 1000000) {
+          return Math.floor((raw80 + 5000) / 10000) * 10000;
+        } else {
+          return Math.floor((raw80 + 500) / 1000) * 1000;
+        }
+      }
+
+      // Exact inverse: Rosenka -> [minNakane, maxNakane] (Nakane always multiple of 1,000)
+      function calcRosenkaToNakaneRange(rosenka) {
+        if (rosenka >= 1000000) {
+          // 800*k >= 1,000,000 -> k >= 1250
+          // R - 5000 <= 800*k <= R + 4999
+          const kMin = Math.max(1250, Math.ceil((rosenka - 5000) / 800));
+          const kMax = Math.floor((rosenka + 4999) / 800);
+          return { min: kMin * 1000, max: kMax * 1000 };
+        } else {
+          // 800*k < 1,000,000 -> k <= 1249
+          // R - 500 <= 800*k <= R + 499
+          const kMin = Math.max(0, Math.ceil((rosenka - 500) / 800));
+          const kMax = Math.min(1249, Math.floor((rosenka + 499) / 800));
+          return { min: kMin * 1000, max: kMax * 1000 };
+        }
+      }
+
+      // Safe localStorage load/save
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              state.history = parsed.slice(0, MAX_HISTORY);
+            }
+          }
+        } catch (e) {
+          state.history = [];
+        }
+      }
+
+      function saveHistory() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history.slice(0, MAX_HISTORY)));
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      function addHistoryItem(entry) {
+        state.history.unshift(entry);
+        if (state.history.length > MAX_HISTORY) {
+          state.history = state.history.slice(0, MAX_HISTORY);
+        }
+        saveHistory();
+        renderHistory();
+      }
+
+      function deleteHistoryItem(id) {
+        const itemEl = document.querySelector('[data-history-id="' + id + '"]');
+        if (itemEl) {
+          itemEl.classList.add('removing');
+          setTimeout(function () {
+            state.history = state.history.filter(function (h) { return h.id !== id; });
+            saveHistory();
+            renderHistory();
+          }, 170);
+        } else {
+          state.history = state.history.filter(function (h) { return h.id !== id; });
+          saveHistory();
+          renderHistory();
+        }
+      }
+
+      function showError(msg) {
+        el.errorBox.textContent = msg;
+        el.errorBox.classList.remove('hidden');
+      }
+
+      function clearError() {
+        el.errorBox.textContent = '';
+        el.errorBox.classList.add('hidden');
+      }
+
+      function syncInputDisplay() {
+        const hasDigits = Boolean(state.rawDigits);
+        const num = hasDigits ? parseInt(state.rawDigits, 10) : NaN;
+
+        if (!hasDigits || isNaN(num)) {
+          el.amountInput.value = '';
+          el.unitNote.textContent = '';
+        } else {
+          el.amountInput.value = fmtYen(num);
+          el.unitNote.textContent = fmtManHint(num);
+        }
+
+        // Also reflect live entered amount in the main display area while entering
+        if (state.mode === 'INPUT_ROSENKA' || state.mode === 'INPUT_NAKANE') {
+          const targetName = state.mode === 'INPUT_ROSENKA' ? '路線価' : '仲値';
+          const nextBtnName = state.mode === 'INPUT_ROSENKA' ? '仲値' : '路線価';
+          el.resultPlaceholder.classList.add('hidden');
+          el.resultContent.classList.remove('hidden');
+          el.resultSub.textContent = '入力中の' + targetName + '（確定は「' + nextBtnName + '」を押下）';
+          if (!hasDigits || isNaN(num)) {
+            el.resultMain.innerHTML = '<span class="text-[#788292] font-normal text-[14px]">金額を入力してください</span><span class="caret-bar"></span>';
+          } else {
+            const hint = fmtManHint(num);
+            el.resultMain.innerHTML = '<span class="font-mono-num">' + fmtYen(num) + '</span>円' +
+              (hint ? ' <span class="text-[12px] font-normal text-[#788292]">（' + hint + '）</span>' : '') +
+              '<span class="caret-bar"></span>';
+          }
+        }
+      }
+
+      function updateUI() {
+        el.btnRosenka.classList.remove('mode-pill-active', 'target-ready-btn');
+        el.btnNakane.classList.remove('mode-pill-active', 'target-ready-btn');
+        el.inputBox.classList.remove('input-box-active');
+
+        if (state.mode === 'IDLE') {
+          el.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-[#788292]';
+          el.statusText.textContent = '待機中';
+          el.flowHint.textContent = '「路線価」または「仲値」を押してください';
+          el.inputLabel.textContent = '入力金額';
+          el.subRosenka.textContent = '入力 / 算出';
+          el.subNakane.textContent = '入力 / 算出';
+        } else if (state.mode === 'INPUT_ROSENKA') {
+          el.inputBox.classList.add('input-box-active');
+          el.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-[#1E3254]';
+          el.statusText.textContent = '路線価を入力中';
+          el.flowHint.textContent = '金額入力後、「仲値」を押して計算';
+          el.inputLabel.textContent = '路線価（円）';
+          el.btnRosenka.classList.add('mode-pill-active');
+          el.btnNakane.classList.add('target-ready-btn');
+          el.subRosenka.textContent = '入力中';
+          el.subNakane.textContent = '押して算出 →';
+        } else if (state.mode === 'INPUT_NAKANE') {
+          el.inputBox.classList.add('input-box-active');
+          el.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-[#1E3254]';
+          el.statusText.textContent = '仲値を入力中';
+          el.flowHint.textContent = '金額入力後、「路線価」を押して計算';
+          el.inputLabel.textContent = '仲値（円・千円単位）';
+          el.btnNakane.classList.add('mode-pill-active');
+          el.btnRosenka.classList.add('target-ready-btn');
+          el.subRosenka.textContent = '押して算出 →';
+          el.subNakane.textContent = '入力中';
+        } else if (state.mode === 'RESULT') {
+          el.statusDot.className = 'w-1.5 h-1.5 rounded-full bg-[#2E7D32]';
+          el.statusText.textContent = '算出完了';
+          el.flowHint.textContent = '「スタート」でクリア';
+          el.subRosenka.textContent = '入力 / 算出';
+          el.subNakane.textContent = '入力 / 算出';
+        }
+      }
+
+      function resetAll() {
+        state.mode = 'IDLE';
+        state.rawDigits = '';
+        clearError();
+        syncInputDisplay();
+        el.resultContent.classList.add('hidden');
+        el.resultPlaceholder.classList.remove('hidden');
+        updateUI();
+      }
+
+      function executeRosenkaToNakane() {
+        clearError();
+        if (!state.rawDigits) {
+          showError('路線価の金額を入力してください。');
+          return;
+        }
+        const rosenka = parseInt(state.rawDigits, 10);
+        if (isNaN(rosenka) || rosenka <= 0) {
+          showError('1円以上の正しい金額を入力してください。');
+          return;
+        }
+        if (rosenka >= 1000000 && rosenka % 10000 !== 0) {
+          showError('100万円以上の路線価は万円単位（10,000円の倍数）で入力してください。');
+          return;
+        }
+        if (rosenka < 1000000 && rosenka % 1000 !== 0) {
+          showError('100万円未満の路線価は千円単位（1,000円の倍数）で入力してください。');
+          return;
+        }
+
+        const range = calcRosenkaToNakaneRange(rosenka);
+        if (range.min > range.max) {
+          showError('該当する仲値が存在しません。入力値をご確認ください。');
+          return;
+        }
+
+        const resultStr = '仲値は' + fmtYen(range.min) + '円～' + fmtYen(range.max) + '円です。';
+        const condStr = '路線価 ' + fmtYen(rosenka) + '円 → 仲値';
+
+        el.resultPlaceholder.classList.add('hidden');
+        el.resultContent.classList.remove('hidden');
+        el.resultSub.textContent = condStr;
+        el.resultMain.textContent = resultStr;
+
+        state.mode = 'RESULT';
+        updateUI();
+
+        addHistoryItem({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          direction: '路線価 → 仲値',
+          inputLabel: fmtYen(rosenka) + '円',
+          resultText: resultStr,
+          timestamp: formatTimestamp(new Date())
+        });
+      }
+
+      function executeNakaneToRosenka() {
+        clearError();
+        if (!state.rawDigits) {
+          showError('仲値の金額を入力してください。');
+          return;
+        }
+        const nakane = parseInt(state.rawDigits, 10);
+        if (isNaN(nakane) || nakane <= 0) {
+          showError('1円以上の正しい金額を入力してください。');
+          return;
+        }
+        if (nakane % 1000 !== 0) {
+          showError('仲値は常に千円単位（1,000円の倍数）で入力してください。');
+          return;
+        }
+
+        const rosenka = calcNakaneToRosenka(nakane);
+        const resultStr = '路線価は' + fmtYen(rosenka) + '円です。';
+        const condStr = '仲値 ' + fmtYen(nakane) + '円 → 路線価';
+
+        el.resultPlaceholder.classList.add('hidden');
+        el.resultContent.classList.remove('hidden');
+        el.resultSub.textContent = condStr;
+        el.resultMain.textContent = resultStr;
+
+        state.mode = 'RESULT';
+        updateUI();
+
+        addHistoryItem({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          direction: '仲値 → 路線価',
+          inputLabel: fmtYen(nakane) + '円',
+          resultText: resultStr,
+          timestamp: formatTimestamp(new Date())
+        });
+      }
+
+      function formatTimestamp(d) {
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return mm + '/' + dd + ' ' + hh + ':' + min;
+      }
+
+      function renderHistory() {
+        const count = state.history.length;
+        el.historyCount.textContent = count + ' / ' + MAX_HISTORY;
+        el.historyList.innerHTML = '';
+
+        if (count === 0) {
+          el.historyEmpty.classList.remove('hidden');
+          el.btnClearAllHistory.classList.add('hidden');
+          el.clearConfirmBar.classList.add('hidden');
+          return;
+        }
+
+        el.historyEmpty.classList.add('hidden');
+        el.btnClearAllHistory.classList.remove('hidden');
+
+        state.history.forEach(function (item) {
+          const li = document.createElement('li');
+          li.className = 'history-item flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-[#E5E1D8] bg-[#FAF9F6]';
+          li.setAttribute('data-history-id', item.id);
+
+          const infoDiv = document.createElement('div');
+          infoDiv.className = 'min-w-0 flex-1';
+
+          const metaDiv = document.createElement('div');
+          metaDiv.className = 'flex items-center gap-1.5 text-[10.5px] text-[#788292] mb-0.5';
+
+          const dirSpan = document.createElement('span');
+          dirSpan.className = 'font-semibold px-1.5 py-0.2 rounded bg-white border border-[#DCD8CE] text-[#1E3254]';
+          dirSpan.textContent = item.direction;
+
+          const inputSpan = document.createElement('span');
+          inputSpan.className = 'font-mono-num text-[#4B5565] font-medium';
+          inputSpan.textContent = item.inputLabel;
+
+          const timeSpan = document.createElement('span');
+          timeSpan.className = 'ml-auto font-mono-num';
+          timeSpan.textContent = item.timestamp;
+
+          metaDiv.appendChild(dirSpan);
+          metaDiv.appendChild(inputSpan);
+          metaDiv.appendChild(timeSpan);
+
+          const resDiv = document.createElement('div');
+          resDiv.className = 'font-academic text-[13.5px] font-bold text-[#182338] leading-snug break-words';
+          resDiv.textContent = item.resultText;
+
+          infoDiv.appendChild(metaDiv);
+          infoDiv.appendChild(resDiv);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'tactile-btn shrink-0 w-9 h-9 rounded-lg border border-[#DCD8CE] bg-white text-[#788292] hover:text-[#9B2C2C] hover:border-[#F5C2C2] flex items-center justify-center text-[15px] font-semibold';
+          delBtn.setAttribute('aria-label', 'この履歴を削除');
+          delBtn.textContent = '×';
+          bindInstantTap(delBtn, function () {
+            deleteHistoryItem(item.id);
+          });
+
+          li.appendChild(infoDiv);
+          li.appendChild(delBtn);
+          el.historyList.appendChild(li);
+        });
+      }
+
+      // Instant touch/pointer binding (triggers on pointerdown for zero-latency mobile feel,
+      // falls back to click for keyboard accessibility without double-firing)
+      function bindInstantTap(element, handler) {
+        let handledByPointer = false;
+        element.addEventListener('pointerdown', function (e) {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          handledByPointer = true;
+          element.classList.add('is-pressed');
+          handler(e);
+        });
+        element.addEventListener('pointerup', function () {
+          element.classList.remove('is-pressed');
+        });
+        element.addEventListener('pointercancel', function () {
+          element.classList.remove('is-pressed');
+        });
+        element.addEventListener('click', function (e) {
+          if (handledByPointer) {
+            handledByPointer = false;
+            return;
+          }
+          handler(e);
+        });
+      }
+
+      // Main 3-button handlers
+      bindInstantTap(el.btnStart, function () {
+        resetAll();
+      });
+
+      bindInstantTap(el.btnRosenka, function () {
+        clearError();
+        if (state.mode === 'IDLE') {
+          state.mode = 'INPUT_ROSENKA';
+          updateUI();
+          syncInputDisplay();
+        } else if (state.mode === 'INPUT_NAKANE') {
+          executeNakaneToRosenka();
+        } else if (state.mode === 'RESULT') {
+          state.rawDigits = '';
+          syncInputDisplay();
+          el.resultContent.classList.add('hidden');
+          el.resultPlaceholder.classList.remove('hidden');
+          state.mode = 'INPUT_ROSENKA';
+          updateUI();
+        }
+      });
+
+      bindInstantTap(el.btnNakane, function () {
+        clearError();
+        if (state.mode === 'IDLE') {
+          state.mode = 'INPUT_NAKANE';
+          updateUI();
+          syncInputDisplay();
+        } else if (state.mode === 'INPUT_ROSENKA') {
+          executeRosenkaToNakane();
+        } else if (state.mode === 'RESULT') {
+          state.rawDigits = '';
+          syncInputDisplay();
+          el.resultContent.classList.add('hidden');
+          el.resultPlaceholder.classList.remove('hidden');
+          state.mode = 'INPUT_NAKANE';
+          updateUI();
+        }
+      });
+
+      // Keypad input handler
+      function handleKeypadInput(key, action) {
+        clearError();
+        if (state.mode === 'IDLE') {
+          showError('先に「路線価」または「仲値」ボタンを押してください。');
+          return;
+        }
+        if (state.mode === 'RESULT') {
+          // Allow seamless re-entry after clearing previous result
+          state.rawDigits = '';
+          el.resultContent.classList.add('hidden');
+          el.resultPlaceholder.classList.remove('hidden');
+          state.mode = 'INPUT_ROSENKA';
+          updateUI();
+        }
+
+        if (action === 'clear-input') {
+          state.rawDigits = '';
+          syncInputDisplay();
+          return;
+        }
+        if (action === 'backspace') {
+          state.rawDigits = state.rawDigits.slice(0, -1);
+          syncInputDisplay();
+          return;
+        }
+        if (key) {
+          if (state.rawDigits.length >= 12) return; // Cap at 12 digits (up to 999 billion)
+          if (state.rawDigits === '' && (key === '0' || key === '00' || key === '000' || key === '0000')) {
+            return;
+          }
+          const next = state.rawDigits + key;
+          if (next.length > 12) return;
+          state.rawDigits = next;
+          syncInputDisplay();
+        }
+      }
+
+      document.querySelectorAll('.kp-btn').forEach(function (btn) {
+        bindInstantTap(btn, function () {
+          handleKeypadInput(btn.getAttribute('data-key'), btn.getAttribute('data-action'));
+        });
+      });
+
+      // Direct keyboard / paste input sync (supports full-width digits from Japanese IME)
+      el.amountInput.addEventListener('input', function () {
+        clearError();
+        const normalized = el.amountInput.value.replace(/[０-９]/g, function (s) {
+          return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+        });
+        const digitsOnly = normalized.replace(/[^0-9]/g, '').slice(0, 12);
+        state.rawDigits = digitsOnly.replace(/^0+/, '');
+        if (state.mode === 'IDLE' && state.rawDigits) {
+          state.mode = 'INPUT_ROSENKA';
+          updateUI();
+        }
+        syncInputDisplay();
+      });
+
+      // Rule panel toggle
+      bindInstantTap(el.btnRuleToggle, function () {
+        const isHidden = el.rulePanel.classList.contains('hidden');
+        if (isHidden) {
+          el.rulePanel.classList.remove('hidden');
+          el.btnRuleToggle.setAttribute('aria-expanded', 'true');
+        } else {
+          el.rulePanel.classList.add('hidden');
+          el.btnRuleToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      bindInstantTap(el.btnRuleClose, function () {
+        el.rulePanel.classList.add('hidden');
+        el.btnRuleToggle.setAttribute('aria-expanded', 'false');
+      });
+
+      // Clear all history confirmation
+      bindInstantTap(el.btnClearAllHistory, function () {
+        el.clearConfirmBar.classList.remove('hidden');
+      });
+
+      bindInstantTap(el.btnConfirmClearNo, function () {
+        el.clearConfirmBar.classList.add('hidden');
+      });
+
+      bindInstantTap(el.btnConfirmClearYes, function () {
+        state.history = [];
+        saveHistory();
+        el.clearConfirmBar.classList.add('hidden');
+        renderHistory();
+      });
+
+      // Initialize
+      loadHistory();
+      renderHistory();
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
